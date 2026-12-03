@@ -5,7 +5,7 @@ const app = require('../src/app');
 
 test('GET / returns server information', async () => {
   const res = await request(app).get('/');
-  assert.equal(res.status, 201);
+  assert.equal(res.status, 200);
   assert.ok(res.body.message);
 });
 test('GET /notes without token is denied', async () => {
