@@ -4,6 +4,7 @@ const os = require('os');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const mongoose = require('mongoose');
+const { register, metricsMiddleware } = require('./metrics');
 
 const notesRouter = require('./routes/notes');
 const authRouter = require('./routes/auth');
@@ -14,6 +15,7 @@ const app = express();
 
 app.set('trust proxy', 1);
 app.use(helmet());
+app.use(metricsMiddleware);
 app.use(express.json({ limit: '100kb' }));
 app.use('/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 20 }), authRouter);
 
@@ -31,6 +33,31 @@ app.get('/', (req, res) => {
     time: new Date().toISOString()
   });
 });
+
+app.get('/health', async (req, res) => {
+  let dbUp = mongoose.connection.readyState === 1;
+  if (dbUp) {
+    try {
+      await mongoose.connection.db.command({ ping: 1 }, { timeoutMS: 3000 });
+    } catch {
+      dbUp = false;
+    }
+  }
+  res.set('Cache-Control', 'no-store');
+  res.status(dbUp ? 200 : 503).json({
+    status: dbUp ? 'ok' : 'degraded',
+    db: dbUp ? 'up' : 'down',
+    uptimeSec: Math.round(process.uptime()),
+    version: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || 'local'
+  });
+});
+
+if (process.env.ENABLE_METRICS === 'true' && !process.env.VERCEL) {
+  app.get('/metrics', async (req, res) => {
+    res.set('Content-Type', register.contentType);
+    res.end(await register.metrics());
+  });
+}
 
 // API Bai 3
 app.use('/notes', notesRouter);

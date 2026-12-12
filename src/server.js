@@ -19,7 +19,7 @@ connectDB(process.env.MONGODB_URI)
   .catch((err) => {
     console.error(
       'Không kết nối được cơ sở dữ liệu:',
-      err.message
+      err.name
     );
     process.exit(1);
   });

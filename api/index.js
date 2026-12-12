@@ -1,17 +1,14 @@
 const app = require('../src/app');
 const { connectDB } = require('../src/db');
+const mongoose = require('mongoose');
 
 let ready;
 module.exports = async (req, res) => {
-  try {
-    ready ??= connectDB(process.env.MONGODB_URI).catch(err => {
-      ready = undefined;
-      throw err;
-    });
+  if (mongoose.connection.readyState !== 1) {
+    ready ??= connectDB(process.env.MONGODB_URI, 1)
+      .catch(err => console.error('Database connection failed:', err.name))
+      .finally(() => { ready = undefined; });
     await ready;
-    return app(req, res);
-  } catch (err) {
-    console.error("Database connection failed", { name: err?.name, code: typeof err?.code === "number" ? err.code : undefined, uriPresent: Boolean(process.env.MONGODB_URI), uriSchemeValid: /^mongodb(?:\+srv)?:\/\//.test(process.env.MONGODB_URI || "") });
-    return res.status(503).json({ error: 'Database unavailable' });
   }
+  return app(req, res);
 };
